@@ -1,14 +1,13 @@
 package io.kito.kore.common.world.item.crafting
 
 import net.minecraft.data.recipes.RecipeOutput
-import net.minecraft.resources.ResourceKey
-import net.minecraft.world.item.crafting.Recipe
+import net.minecraft.resources.ResourceLocation
 
 class KRecipeBuilder<R: KRecipe<*>>(val recipe: R) : KRecipeBuilderBase<R, KRecipeBuilder<R>>() {
     override fun createRecipe() = recipe
 
-    override fun save(recipeOutput: RecipeOutput, resourceKey: ResourceKey<Recipe<*>>) {
-        recipeOutput.accept(resourceKey, recipe, null)
+    override fun save(recipeOutput: RecipeOutput, id: ResourceLocation) {
+        recipeOutput.accept(id, recipe, null)
     }
 
     companion object {

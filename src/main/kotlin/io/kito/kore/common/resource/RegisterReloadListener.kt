@@ -9,8 +9,7 @@ import io.kito.kore.util.minecraft.ResourceLocationExt.toLoc
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.PreparableReloadListener
 import net.neoforged.fml.ModContainer
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent
-import net.neoforged.neoforge.event.AddServerReloadListenersEvent
+import net.neoforged.neoforge.event.AddReloadListenerEvent
 import net.neoforged.neoforgespi.language.IModInfo
 import kotlin.reflect.KClass
 import kotlin.reflect.full.findAnnotation
@@ -43,8 +42,8 @@ annotation class RegisterReloadListener(val id: String) {
         }
 
         @KSubscribe
-        fun AddServerReloadListenersEvent.onAddReloadListener()
-            { reloadListeners.forEach { (id, lis) -> addListener(id, lis())  } }
+        fun AddReloadListenerEvent.onAddReloadListener()
+            { reloadListeners.forEach { (_, lis) -> addListener(lis())  } }
 
         fun <T : PreparableReloadListener> getListener(location: ResourceLocation) =
             reloadListeners.toMap()[location] as T

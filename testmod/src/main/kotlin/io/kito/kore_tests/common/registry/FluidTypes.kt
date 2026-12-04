@@ -10,7 +10,6 @@ import io.kito.kore.util.minecraft.PT_BR
 import io.kito.kore.util.minecraft.ResourceLocationExt.block
 import io.kito.kore.util.minecraft.ResourceLocationExt.loc
 import io.kito.kore.util.toTitle
-import io.kito.kore_tests.DataGenerator.cubeAllModel
 import io.kito.kore_tests.DataGenerator.defaultModel
 import io.kito.kore_tests.DataGenerator.flatModel
 import io.kito.kore_tests.DataGenerator.named
@@ -46,9 +45,6 @@ object FluidTypes : FluidTypeRegister(ID) {
                 defaultModel()
             }
 
-            liquidBlock {
-                cubeAllModel()
-            }
         }
 
         client {
@@ -79,9 +75,6 @@ object FluidTypes : FluidTypeRegister(ID) {
                     flatModel(local("my_fluid_bucket"))
                 }
 
-                liquidBlock {
-                    cubeAllModel()
-                }
             }
 
             client {

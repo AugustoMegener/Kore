@@ -24,8 +24,6 @@ import io.kito.kore.util.Indexable
 import io.kito.kore.util.minecraft.BlockProp
 import io.kito.kore.util.minecraft.ResourceLocationExt.loc
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries.BLOCK
-import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
@@ -252,9 +250,7 @@ open class BlockRegister(final override val id: String) : AutoRegister {
         infix fun where(builder: BlockBuilder<B>.() -> Unit) : BlockRegistry<B> {
             apply(builder)
 
-            val reg = register.registerBlock(blockName) {
-                supplier(props(blockProp().setId(ResourceKey.create(BLOCK, loc(id, blockName)))))
-            }
+            val reg = register.register(blockName) { -> supplier(props(blockProp())) }
 
             BlockCapRegister.blockCaps += { reg.value() } to blockCaps.registries
 

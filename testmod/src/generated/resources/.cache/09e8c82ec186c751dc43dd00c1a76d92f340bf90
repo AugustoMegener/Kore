@@ -1,0 +1,19 @@
+// 1.21.1	2026-12-04T14:52:27.011337659	Block States: kore_tests
+09373e1f7af3ee4a36b1c319ca1959e50c152b11 assets/kore_tests/blockstates/block.json
+022d415c88e9c29a73404fc88fdf4e557fe387ad assets/kore_tests/blockstates/cute_block.json
+57cee1c8dfadd6e4ee6730f4ddb85ff0feb7e708 assets/kore_tests/blockstates/fool_block.json
+d52eda19b5809fbc668cbb534d99247f8e2d8c5a assets/kore_tests/blockstates/nice_block.json
+0c4f231812d4ec43d1f5dd7deb3779c70f55524e assets/kore_tests/blockstates/ore.json
+b56395fce167dbc34f35f1260a7f89fce6e16a6f assets/kore_tests/blockstates/weird_block.json
+37657411b764a6d9b1fa6a8a58e1cf37dd18469d assets/kore_tests/models/block/block.json
+37657411b764a6d9b1fa6a8a58e1cf37dd18469d assets/kore_tests/models/block/cute_block.json
+37657411b764a6d9b1fa6a8a58e1cf37dd18469d assets/kore_tests/models/block/fool_block.json
+37657411b764a6d9b1fa6a8a58e1cf37dd18469d assets/kore_tests/models/block/nice_block.json
+c47603d1336116a1feaf053b611b3e27cabf2241 assets/kore_tests/models/block/ore.json
+37657411b764a6d9b1fa6a8a58e1cf37dd18469d assets/kore_tests/models/block/weird_block.json
+c3c8c8126b8c0acb678e4d9eaf27d9b30b165216 assets/kore_tests/models/item/block.json
+8cec5aed48ae8bab146bd1463d296ac963db5a7b assets/kore_tests/models/item/cute_block.json
+46afd1df41d89c2872b80f81e38f81a8dc1cb705 assets/kore_tests/models/item/fool_block.json
+ce55acff51d1436338040f5de679f4cc81efcd3b assets/kore_tests/models/item/nice_block.json
+96824d53f43c03d7929f1d847a79157e07331c4e assets/kore_tests/models/item/ore.json
+dc77a33b3e817f7382f4ebd44c783fa500e41ea8 assets/kore_tests/models/item/weird_block.json

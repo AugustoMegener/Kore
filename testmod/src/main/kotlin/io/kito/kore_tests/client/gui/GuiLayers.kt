@@ -10,14 +10,13 @@ import io.kito.kore.util.minecraft.ResourceLocationExt.texture
 import io.kito.kore_tests.KoreTests.local
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.renderer.RenderPipelines
 
 @Scan
 object GuiLayers {
 
     @RegisterLayer("$ID:my_hud", ABOVE)
     fun GuiGraphics.myHud(delta: DeltaTracker) {
-        blit(RenderPipelines.GUI_TEXTURED, local("block_top").block.texture.png, 16, 16, 0f, 0f, 16, 16, 16, 16)
+        blit(local("block_top").block.texture.png, 16, 16, 0f, 0f, 16, 16, 16, 16)
 
         /*getKanvas(loc("kore", "test"))?.let {
             guiRoot(this, it).renderTree(this, delta.gameTimeDeltaTicks)

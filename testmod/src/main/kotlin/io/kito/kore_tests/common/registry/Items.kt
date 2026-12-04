@@ -20,10 +20,6 @@ import io.kito.kore_tests.ID
 import io.kito.kore_tests.KoreTests.local
 import io.kito.kore_tests.common.registry.early.Registries.stringRegistry
 import io.kito.kore_tests.common.registry.early.Strings.myGroup
-import net.minecraft.client.data.models.model.ItemModelUtils
-import net.minecraft.client.data.models.model.ModelTemplates.FLAT_ITEM
-import net.minecraft.client.data.models.model.TextureMapping
-import net.minecraft.core.registries.BuiltInRegistries.ITEM
 import net.minecraft.data.recipes.RecipeCategory
 import net.minecraft.data.recipes.ShapedRecipeBuilder
 import net.minecraft.world.item.Item
@@ -32,20 +28,9 @@ import net.minecraft.world.item.crafting.Ingredient
 import thedarkcolour.kotlinforforge.neoforge.forge.getValue
 import java.util.*
 
-/**
- * Registers custom item types for the Kore Tests mod.
- * Annotated with `@Scan` to be automatically discovered by Kore for item registration.
- * Extends `ItemRegister` with the mod ID, providing a DSL for defining item types.
- */
 @Scan
 object Items : ItemRegister(ID) {
-    /**
-     * A template for defining similar items programmatically.
-     * It takes a string `i` to generate unique item names and localized names.
-     * - `of ::Item`: Uses the generic `Item` class.
-     * - `named`: Sets the localized names for the item (English and Brazilian Portuguese).
-     * - `model`: Configures the item model to use a generated item model with a specific texture.
-     */
+
     @RegisterTemplate
     val itemTemplate = RegistryTemplate(stringRegistry) { i: String ->
         "${i}_item" of ::Item where {
@@ -58,7 +43,7 @@ object Items : ItemRegister(ID) {
 
     val exampleItem: Item by "example_item" of ::Item where {
         recipe { item, _ ->
-            ShapedRecipeBuilder.shaped(lookupOrThrow(ITEM.key()), RecipeCategory.MISC, item.defaultInstance)
+            ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item)
                 .pattern("###")
                 .pattern("###")
                 .pattern("###")

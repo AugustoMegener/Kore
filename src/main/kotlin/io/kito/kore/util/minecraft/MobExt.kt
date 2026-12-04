@@ -91,14 +91,6 @@ object MobExt {
         get() = throw IllegalStateException("Can\'t get a set-only var")
         set(value) { add(LUCK, value) }
 
-    var AttributeSupplier.Builder.waypointTransmitRange: Double
-        get() = throw IllegalStateException("Can\'t get a set-only var")
-        set(value) { add(WAYPOINT_TRANSMIT_RANGE, value) }
-
-    var AttributeSupplier.Builder.waypointReceiveRange: Double
-        get() = throw IllegalStateException("Can\'t get a set-only var")
-        set(value) { add(WAYPOINT_RECEIVE_RANGE, value) }
-
     var AttributeSupplier.Builder.blockBreakSpeed: Double
         get() = throw IllegalStateException("Can't get a set-only var")
         set(value) { add(BLOCK_BREAK_SPEED, value) }
@@ -110,10 +102,6 @@ object MobExt {
     var AttributeSupplier.Builder.burningTime: Double
         get() = throw IllegalStateException("Can't get a set-only var")
         set(value) { add(BURNING_TIME, value) }
-
-    var AttributeSupplier.Builder.cameraDistance: Double
-        get() = throw IllegalStateException("Can't get a set-only var")
-        set(value) { add(CAMERA_DISTANCE, value) }
 
     var AttributeSupplier.Builder.entityInteractionRange: Double
         get() = throw IllegalStateException("Can't get a set-only var")
@@ -150,10 +138,6 @@ object MobExt {
     var AttributeSupplier.Builder.sweepingDamageRatio: Double
         get() = throw IllegalStateException("Can't get a set-only var")
         set(value) { add(SWEEPING_DAMAGE_RATIO, value) }
-
-    var AttributeSupplier.Builder.temptRange: Double
-        get() = throw IllegalStateException("Can't get a set-only var")
-        set(value) { add(TEMPT_RANGE, value) }
 
     var AttributeSupplier.Builder.waterMovementEfficiency: Double
         get() = throw IllegalStateException("Can't get a set-only var")

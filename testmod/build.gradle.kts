@@ -4,8 +4,8 @@ plugins {
     idea
     id("net.neoforged.gradle.userdev") version "7.0.+"
 
-    kotlin("jvm") version "2.2.0"
-    id("com.google.devtools.ksp") version "2.2.21-2.0.4"
+    kotlin("jvm") version "2.1.0"
+    id("com.google.devtools.ksp") version "2.1.0-1.0.29"
 }
 
 version = project.findProperty("mod_version") as String
@@ -45,15 +45,7 @@ runs {
         systemProperty("forge.enabledGameTestNamespaces", project.findProperty("mod_id") as String)
     }
 
-    create("clientData") {
-        arguments.addAll(
-                "--mod", project.findProperty("mod_id") as String,
-                "--all", "--output", file("src/generated/resources/").absolutePath,
-                "--existing", file("src/main/resources/").absolutePath
-        )
-    }
-
-    create("serverData") {
+    create("data") {
         arguments.addAll(
             "--mod", project.findProperty("mod_id") as String,
             "--all", "--output", file("src/generated/resources/").absolutePath,
@@ -70,7 +62,7 @@ configurations {
 
 dependencies {
     implementation("net.neoforged:neoforge:${project.findProperty("neo_version")}")
-    implementation("thedarkcolour:kotlinforforge-neoforge:6.0.0")
+    implementation("thedarkcolour:kotlinforforge-neoforge:5.5.0")
 
     implementation(project(":"))
     ksp(project(":ksp"))

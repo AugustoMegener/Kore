@@ -2,21 +2,18 @@ package io.kito.kore.util.neoforge
 
 import net.minecraft.core.NonNullList
 import net.minecraft.world.item.ItemStack
-import net.neoforged.neoforge.transfer.ResourceHandler
-import net.neoforged.neoforge.transfer.item.ItemResource
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler
-import net.neoforged.neoforge.transfer.resource.Resource
-
+import net.neoforged.neoforge.items.IItemHandler
+import net.neoforged.neoforge.items.IItemHandlerModifiable
+import net.neoforged.neoforge.items.ItemStackHandler
 
 object ItemHandlerExt {
+    operator fun IItemHandlerModifiable.set(idx: Int, value: ItemStack) { setStackInSlot(idx, value) }
 
-    operator fun <T : Resource> ResourceHandler<T>.get(idx: Int): T = getResource(idx)
-    
-    fun stackHandlerOf(vararg stack: ItemStack) = ItemStacksResourceHandler(NonNullList.of(ItemStack.EMPTY, *stack))
+    operator fun IItemHandler.get(idx: Int): ItemStack = getStackInSlot(idx)
 
-    
+    fun stackHandlerOf(vararg stack: ItemStack) = ItemStackHandler(NonNullList.of(ItemStack.EMPTY, *stack))
+
     fun stackHandlerOf(size: Int, vararg stacks: Pair<Int, ItemStack>) =
-        ItemStacksResourceHandler(NonNullList.withSize(size, ItemStack.EMPTY))
-            .also { stacks.forEach { (i, s) -> it.set(i, ItemResource.of(s), s.count) } }
+        ItemStackHandler(NonNullList.withSize(size, ItemStack.EMPTY))
+            .also { stacks.forEach { (i, s) -> it[i] = s } }
 }
-

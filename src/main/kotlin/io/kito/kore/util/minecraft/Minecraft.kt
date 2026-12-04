@@ -235,7 +235,7 @@ fun AbstractContainerMenu.smartQuickMoveStack(player: Player,
 }
 
 fun ingredientOf(item: ItemLike) = Ingredient.of(item)
-fun ingredientOf(item: () -> Item) = Ingredient.of(item)
-fun ingredientOf(items: HolderSet<Item>) = Ingredient.of(items)
-fun ingredientOf(items: Stream<Item>) = Ingredient.of(items)
+fun ingredientOf(item: () -> Item) = Ingredient.of(item())
+fun ingredientOf(items: HolderSet<Item>) = Ingredient.of(*items.map { it.value() }.toTypedArray())
+fun ingredientOf(items: Stream<Item>) = Ingredient.of(*items.toList().toTypedArray())
 fun ingredientOf(vararg items: Item) = Ingredient.of(*items)

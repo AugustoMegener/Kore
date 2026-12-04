@@ -10,14 +10,6 @@ import io.kito.kore.common.world.TagBiomeModifier
 import io.kito.kore.util.UNCHECKED_CAST
 import io.kito.kore.util.minecraft.ResourceLocationExt.item
 import io.kito.kore.util.minecraft.ResourceLocationExt.loc
-import net.minecraft.client.data.models.BlockModelGenerators
-import net.minecraft.client.data.models.ItemModelGenerators
-import net.minecraft.client.data.models.model.ItemModelUtils
-import net.minecraft.client.data.models.model.ModelLocationUtils
-import net.minecraft.client.data.models.model.ModelTemplates.FLAT_ITEM
-import net.minecraft.client.data.models.model.TextureMapping
-import net.minecraft.client.data.models.model.TexturedModel
-import net.minecraft.client.data.models.model.TexturedModel.createAllSame
 import net.minecraft.core.HolderLookup
 import net.minecraft.core.HolderSet
 import net.minecraft.core.Registry
@@ -30,6 +22,7 @@ import net.minecraft.data.PackOutput
 import net.minecraft.data.loot.BlockLootSubProvider
 import net.minecraft.data.loot.EntityLootSubProvider
 import net.minecraft.data.loot.LootTableProvider
+import net.minecraft.data.loot.LootTableProvider.SubProviderEntry
 import net.minecraft.data.loot.LootTableSubProvider
 import net.minecraft.data.recipes.RecipeBuilder
 import net.minecraft.data.recipes.RecipeOutput
@@ -42,12 +35,12 @@ import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.BlockTags
 import net.minecraft.tags.TagKey
-import net.minecraft.util.context.ContextKeySet
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.biome.Biome
 import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.RotatedPillarBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.levelgen.GenerationStep
 import net.minecraft.world.level.levelgen.GenerationStep.Decoration.UNDERGROUND_ORES
@@ -59,7 +52,14 @@ import net.minecraft.world.level.levelgen.placement.PlacementModifier
 import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTest
 import net.minecraft.world.level.levelgen.structure.templatesystem.TagMatchTest
 import net.minecraft.world.level.storage.loot.LootTable
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSet
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets
+import net.neoforged.api.distmarker.Dist
 import net.neoforged.fml.ModContainer
+import net.neoforged.neoforge.client.model.generators.BlockStateProvider
+import net.neoforged.neoforge.client.model.generators.ItemModelProvider
+import net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile
+import net.neoforged.neoforge.client.model.generators.ModelProvider
 import net.neoforged.neoforge.common.Tags.Biomes.IS_OVERWORLD
 import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider
 import net.neoforged.neoforge.common.data.LanguageProvider
@@ -72,103 +72,102 @@ import kotlin.reflect.KClass
 import net.minecraft.world.item.CreativeModeTab.Builder as TabBuilder
 
 
+typealias   ItemModelBuilder<T> =  ItemModelProvider.(ResourceLocation, T) -> Unit
+typealias  BlockStateBuilder<T> = BlockStateProvider.(ResourceLocation, T) -> Unit
 typealias TranslationBuilder = LanguageProvider.() -> Unit
 
 abstract class DataGenHelper(private val modId: String) {
 
     private val tagRegistries = hashMapOf<KClass<*>, Registry<Any>>()
 
-    private val blockGenerators = arrayListOf<Pair<ResourceLocation, BlockModelGenerators.(Block) -> Unit>>()
-    private val itemGenerators = arrayListOf<Pair<ResourceLocation, ItemModelGenerators.(Item) -> Unit>>()
+    private val  itemModelBuilders = arrayListOf<Pair<ResourceLocation, ItemModelBuilder<Item>>>()
+    private val blockModelBuilders = arrayListOf<Pair<ResourceLocation, BlockStateBuilder<Block>>>()
 
     private val     recipeBuilders = arrayListOf<(RecipeOutput, HolderLookup.Provider, RecipeProvider) -> Unit>()
 
     private var requiredLootTables = setOf<ResourceKey<LootTable>>()
 
     private val lootTableSubProviders =
-        arrayListOf<Pair<(HolderLookup.Provider) -> LootTableSubProvider, ContextKeySet>>()
+        arrayListOf<Pair<(HolderLookup.Provider) -> LootTableSubProvider, LootContextParamSet>>()
 
     private val builtInProviders = arrayListOf<Pair<ResourceKey<out Registry<Any>>, (BootstrapContext<Any>) -> Unit>>()
 
-    private val featureTagProviders = hashMapOf<Registry<*>, ArrayList<() -> Pair<Any, TagKey<*>>>>()
-    private val optionalFeatureTagProviders = hashMapOf<Registry<*>, ArrayList<() -> Pair<Any, TagKey<*>>>>()
+    private val featureTagProviders = hashMapOf<Registry<*>, ArrayList<() -> Pair<ResourceKey<*>, TagKey<*>>>>()
+    private val optionalFeatureTagProviders = hashMapOf<Registry<*>, ArrayList<() -> Pair<ResourceLocation, TagKey<*>>>>()
     private val tagTagProviders = hashMapOf<Registry<*>, ArrayList<() -> Pair<TagKey<*>, TagKey<*>>>>()
-    private val optionalTagTagProvider = hashMapOf<Registry<*>, ArrayList<() -> Pair<TagKey<*>, TagKey<*>>>>()
+    private val optionalTagTagProvider = hashMapOf<Registry<*>, ArrayList<() -> Pair<ResourceLocation, TagKey<*>>>>()
 
     private val translationEntries = hashMapOf<String, ArrayList<TranslationBuilder>>()
 
-    val providers = arrayListOf<(PackOutput) -> DataProvider>()
+    val providers = arrayListOf<Pair<Dist, (PackOutput) -> DataProvider>>()
 
     internal val blocks = arrayListOf<() -> Unit>()
 
 
-    fun BlockBuilder<*>.model(mappings: BlockModelGenerators.(Block) -> Unit) {
-        blockGenerators += blockId to mappings
-    }
+    @Suppress(UNCHECKED_CAST)
+    fun <T : Block> BlockBuilder<T>.state(builder: BlockStateBuilder<T>)
+        { blockModelBuilders += loc(modId, blockName) to (builder as BlockStateBuilder<Block>) }
 
-    fun ItemBuilder<*>.model(mappings: ItemModelGenerators.(Item) -> Unit) {
-        itemGenerators += itemId to mappings
-    }
+    fun BlockBuilder<*>.model(mappings: BlockStateProvider.(Block) -> Unit) { state { _, it -> mappings(it) } }
 
-    fun ItemBuilder<*>.flatModel() {
-        model { generateFlatItem(it, FLAT_ITEM) }
-    }
+    fun BlockBuilder<*>.defaultState() { state { _, it -> simpleBlock(it) } }
+    fun BlockBuilder<*>.defaultStateAndItemModel() { state { _, it -> simpleBlockWithItem(it, cubeAll(it)) } }
+
+    @Suppress(UNCHECKED_CAST)
+    fun <T : Item> ItemBuilder<T>.model(builder: ItemModelBuilder<T>)
+        { itemModelBuilders += loc(modId, name)  to (builder as ItemModelBuilder<Item>) }
+
+    fun ItemBuilder<*>.flatModel() { model { loc, _ -> basicItem(loc) } }
 
     fun ItemBuilder<*>.flatModel(location: ResourceLocation) {
-        model {
-            itemModelOutput.accept(
-                it,
-                ItemModelUtils.plainModel(
-                    FLAT_ITEM.create(
-                        ModelLocationUtils.getModelLocation(it), TextureMapping.layer0(location.item), modelOutput
-                    )
-                )
-            )
+        model { loc, _ ->
+            getBuilder(loc.toString())
+                .parent(UncheckedModelFile("item/generated"))
+                .texture("layer0", location.item)
         }
     }
 
-
-
-    fun BlockBuilder<*>.cubeAllModel() {
-        model { createTrivialCube(it) }
-    }
+    fun BlockBuilder<*>.cubeAllModel() { defaultStateAndItemModel() }
 
     fun BlockBuilder<*>.cubeAllModel(location: ResourceLocation) {
-        model { block ->
-            blockStateOutput.accept(
-                BlockModelGenerators.createSimpleBlock(
-                    block,
-                    BlockModelGenerators.plainVariant(createAllSame(location).create(block, modelOutput))
-                )
-            )
+        state { _, it -> simpleBlockWithItem(it, models().cubeAll(blockName, location)) }
+    }
+
+    fun BlockBuilder<*>.cubeModel() { defaultState() }
+
+    fun BlockBuilder<*>.logModel() { state { _, it -> logBlock(it as RotatedPillarBlock) } }
+
+    fun ItemBuilder<*>.defaultModel() { model { loc, _ -> basicItem(loc) } }
+
+    fun ItemBuilder<*>.optionalDefaultModel() {
+        model { loc, _ ->
+            existingFileHelper.trackGenerated(loc.item, ModelProvider.TEXTURE)
+            basicItem(loc)
         }
     }
 
-    fun BlockBuilder<*>.cubeModel() {
-        model { createGenericCube(it) }
-    }
+    fun ItemBuilder<*>.blockModel() { model { loc, _ -> simpleBlockItem(loc) } }
+    fun ItemBuilder<*>.spawnEggModel() { model { loc, _ -> spawnEggItem(loc) } }
 
-    fun BlockBuilder<*>.logModel(provider: TexturedModel.Provider) {
-        model { createAxisAlignedPillarBlock(it, provider) }
-    }
-
-    fun ItemBuilder<*>.defaultModel() {
-        model { generateFlatItem(it, FLAT_ITEM); }
-    }
+    fun ItemBuilder<*>.bucketModel() { model { loc, _ ->
+        withExistingParent("$loc", mcLoc("item/generated"))
+            .texture("layer0", mcLoc("bucket").item)
+            .texture("layer1", loc.item)
+    } }
 
 
     fun BlockBuilder<*>.named(vararg entries: Pair<String, String>)
     { entries.forEach { translationEntries.computeIfAbsent(it.first) { arrayListOf() } +=
-        { add(BLOCK[blockId].get().value(), it.second) } } }
+        { add(BLOCK[blockId], it.second) } } }
 
     fun ItemBuilder<*>.named(vararg entries: Pair<String, String>)
     { entries.forEach { translationEntries.computeIfAbsent(it.first) { arrayListOf() } +=
-        { add(ITEM[itemId].get().value(), it.second) } } }
+        { add(ITEM[itemId], it.second) } } }
 
 
     fun EntityTypeBuilder<*>.named(vararg entries: Pair<String, String>)
     { entries.forEach { translationEntries.computeIfAbsent(it.first) { arrayListOf() } +=
-        { add(ENTITY_TYPE[entityTypeId].get().value(), it.second) } } }
+        { add(ENTITY_TYPE[entityTypeId], it.second) } } }
 
     fun FluidTypeBuilder.named(vararg entries: Pair<String, String>)
     { entries.forEach { translationEntries.computeIfAbsent(it.first) { arrayListOf() } +=
@@ -187,28 +186,28 @@ abstract class DataGenHelper(private val modId: String) {
 
     fun <T : Item> ItemBuilder<T>.recipe(id: ResourceLocation, builder: HolderLookup.Provider.(T, RecipeProvider) -> RecipeBuilder) {
         recipeBuilders += { output, provider, rProvider ->
-            builder(provider, ITEM[itemId].get().value() as T, rProvider).save(output, id.toString())
+            builder(provider, ITEM[itemId] as T, rProvider).save(output, id.toString())
         }
     }
 
     fun <T : Item> ItemBuilder<T>.recipe(builder: HolderLookup.Provider.(T, RecipeProvider) -> RecipeBuilder) {
-        recipeBuilders += { output, provider, rProvider -> builder(provider, ITEM[itemId].get().value() as T, rProvider).save(output) }
+        recipeBuilders += { output, provider, rProvider -> builder(provider, ITEM[itemId] as T, rProvider).save(output) }
     }
 
     fun blockLootTable(block: (HolderLookup.Provider) -> BlockLootSubProvider) {
-        lootTableSubProviders += { it: HolderLookup.Provider -> block(it) } to ContextKeySet.EMPTY
+        lootTableSubProviders += { it: HolderLookup.Provider -> block(it) } to LootContextParamSets.BLOCK
     }
 
     @Suppress(UNCHECKED_CAST)
     fun <T : Block> BlockBuilder<T>.blockLootTable(block: (HolderLookup.Provider, T) -> BlockLootSubProvider) {
-        lootTableSubProviders += { it: HolderLookup.Provider -> block(it, BLOCK[blockId].get().value() as T) } to
-                ContextKeySet.EMPTY
+        lootTableSubProviders += { it: HolderLookup.Provider -> block(it, BLOCK[blockId] as T) } to
+                LootContextParamSets.BLOCK
     }
 
     fun blockLootTable(block: (HolderLookup.Provider) -> BlockLootSubProvider,
                        requiredTables: Set<ResourceKey<LootTable>>)
     {
-        lootTableSubProviders += { it: HolderLookup.Provider ->  block(it) } to ContextKeySet.EMPTY
+        lootTableSubProviders += { it: HolderLookup.Provider ->  block(it) } to LootContextParamSets.BLOCK
         requiredLootTables += requiredTables
     }
 
@@ -217,13 +216,13 @@ abstract class DataGenHelper(private val modId: String) {
                                                    requiredTables: Set<ResourceKey<LootTable>>)
     {
         lootTableSubProviders += { it: HolderLookup.Provider -> block(it, BLOCK[blockId] as T) } to
-                ContextKeySet.EMPTY
+                LootContextParamSets.BLOCK
 
         requiredLootTables += requiredTables
     }
 
     fun entityLootTable(block: (HolderLookup.Provider) -> EntityLootSubProvider) {
-        lootTableSubProviders += { it: HolderLookup.Provider ->  block(it) } to ContextKeySet.EMPTY
+        lootTableSubProviders += { it: HolderLookup.Provider ->  block(it) } to LootContextParamSets.ENTITY
     }
 
     @Suppress(UNCHECKED_CAST)
@@ -231,14 +230,14 @@ abstract class DataGenHelper(private val modId: String) {
         block: (HolderLookup.Provider, EntityType<T>) -> EntityLootSubProvider
     ) {
         lootTableSubProviders += { it: HolderLookup.Provider ->
-            block(it, ENTITY_TYPE[entityTypeId].get().value() as EntityType<T>)
-        } to ContextKeySet.EMPTY
+            block(it, ENTITY_TYPE[entityTypeId] as EntityType<T>)
+        } to LootContextParamSets.ENTITY
     }
 
     fun entityLootTable(block: (HolderLookup.Provider) -> EntityLootSubProvider,
                         requiredTables: Set<ResourceKey<LootTable>>)
     {
-        lootTableSubProviders += { it: HolderLookup.Provider -> block(it) } to ContextKeySet.EMPTY
+        lootTableSubProviders += { it: HolderLookup.Provider -> block(it) } to LootContextParamSets.ENTITY
         requiredLootTables += requiredTables
     }
 
@@ -249,16 +248,16 @@ abstract class DataGenHelper(private val modId: String) {
     ) {
         lootTableSubProviders += { it: HolderLookup.Provider ->
             block(it, ENTITY_TYPE[entityTypeId] as EntityType<T>)
-        } to ContextKeySet.EMPTY
+        } to LootContextParamSets.ENTITY
 
         requiredLootTables += requiredTables
     }
 
-    fun lootTable(ctx: ContextKeySet,
+    fun lootTable(ctx: LootContextParamSet,
                   block: (HolderLookup.Provider) -> LootTableSubProvider)
     { lootTableSubProviders += { it: HolderLookup.Provider -> block(it) } to ctx }
 
-    fun lootTable(ctx: ContextKeySet,
+    fun lootTable(ctx: LootContextParamSet,
                   requiredTables: Set<ResourceKey<LootTable>>,
                   block: (HolderLookup.Provider) -> LootTableSubProvider)
     {
@@ -295,7 +294,7 @@ abstract class DataGenHelper(private val modId: String) {
         CONFIGURED_FEATURE.provider { ctx ->
             FeatureUtils.register(
                 ctx, key, Feature.ORE,
-                OreConfiguration(rule, BLOCK[blockId].orElseThrow().value().defaultBlockState(), size)
+                OreConfiguration(rule, BLOCK[blockId].defaultBlockState(), size)
             )
         }
 
@@ -370,181 +369,217 @@ abstract class DataGenHelper(private val modId: String) {
 
     fun <T : Any> Registry<T>.addTag(feature: () -> T, vararg tags: TagKey<T>) {
         featureTagProviders.computeIfAbsent(this) { arrayListOf() } +=
-            tags.map { { feature() to it } }
+            tags.map { { ResourceKey.create(key(), getKey(feature())!!) to it } }
     }
 
     fun <T : Any> Registry<T>.addTag(tag: TagKey<T>, vararg tags: TagKey<T>) {
         tagTagProviders.computeIfAbsent(this) { arrayListOf() } += tags.map { { tag to it } }
     }
 
+    fun <T : Any> Registry<T>.addOptionalToTag(id: ResourceLocation, vararg tags: TagKey<T>) {
+        optionalFeatureTagProviders.computeIfAbsent(this) { arrayListOf() } += tags.map { { id to it } }
+    }
+
     fun <T : Any> Registry<T>.addOptionalToTag(thing: () -> T, vararg tags: TagKey<T>) {
-        optionalFeatureTagProviders.computeIfAbsent(this) { arrayListOf() } += tags.map { { thing() to it } }
+        optionalFeatureTagProviders.computeIfAbsent(this) { arrayListOf() } += tags.map { { getKey(thing())!! to it } }
+    }
+
+    fun <T : Any> Registry<T>.addOptionalTagToTag(id: ResourceLocation, vararg tags: TagKey<T>) {
+        optionalTagTagProvider.computeIfAbsent(this) { arrayListOf() } += tags.map { { id to it } }
     }
 
     fun <T : Any> Registry<T>.addOptionalTagToTag(id: TagKey<T>, vararg tags: TagKey<T>) {
-        optionalTagTagProvider.computeIfAbsent(this) { arrayListOf() } += tags.map { { id to it } }
+        optionalTagTagProvider.computeIfAbsent(this) { arrayListOf() } += tags.map { { id.location to it } }
     }
 
     fun ItemBuilder<*>.tags(vararg tags: TagKey<Item>) {
         featureTagProviders.computeIfAbsent(ITEM) { arrayListOf() } +=
-            tags.map { { ITEM[itemId].get().value() to it } }
+            tags.map { { ResourceKey.create(ITEM.key(), itemId) to it } }
     }
 
     fun BlockBuilder<*>.tags(vararg tags: TagKey<Block>) {
         featureTagProviders.computeIfAbsent(BLOCK) { arrayListOf() } +=
-            tags.map { { BLOCK[blockId].get().value() to it } }
+            tags.map { { ResourceKey.create(BLOCK.key(), blockId) to it } }
     }
 
     fun EntityTypeBuilder<*>.tags(vararg tags: TagKey<EntityType<*>>) {
         featureTagProviders.computeIfAbsent(ENTITY_TYPE) { arrayListOf() } +=
-            tags.map { { ENTITY_TYPE[entityTypeId].get().value() to it } }
+            tags.map { { ResourceKey.create(ENTITY_TYPE.key(), entityTypeId) to it } }
     }
 
     fun FluidTypeBuilder.tags(vararg tags: TagKey<FluidTypeBuilder>) {
         featureTagProviders.computeIfAbsent(FLUID_TYPES) { arrayListOf() } +=
-            tags.map { { FLUID_TYPES[fluidTypeId].get().value() to it } }
+            tags.map { { ResourceKey.create(FLUID_TYPES.key(), fluidTypeId) to it } }
     }
 
 
     fun <T : Any> Registry<T>.addTag(feature: () -> T, vararg tags: () -> TagKey<T>) {
         featureTagProviders.computeIfAbsent(this) { arrayListOf() } +=
-            tags.map { { feature() to it() } }
+            tags.map { { ResourceKey.create(key(), getKey(feature())!!) to it() } }
     }
 
     fun <T : Any> Registry<T>.addTag(tag: TagKey<T>, vararg tags: () -> TagKey<T>) {
         tagTagProviders.computeIfAbsent(this) { arrayListOf() } += tags.map { { tag to it() } }
     }
 
+    fun <T : Any> Registry<T>.addOptionalToTag(id: ResourceLocation, vararg tags: () -> TagKey<T>) {
+        optionalFeatureTagProviders.computeIfAbsent(this) { arrayListOf() } += tags.map { { id to it() } }
+    }
+
     fun <T : Any> Registry<T>.addOptionalToTag(feature: () -> T, vararg tags: () -> TagKey<T>) {
-        optionalFeatureTagProviders.computeIfAbsent(this) { arrayListOf() } += tags.map { { feature() to it() } }
+        optionalFeatureTagProviders.computeIfAbsent(this) { arrayListOf() } += tags.map { { getKey(feature())!! to it() } }
+    }
+
+    fun <T : Any> Registry<T>.addOptionalTagToTag(id: ResourceLocation, vararg tags: () -> TagKey<T>) {
+        optionalTagTagProvider.computeIfAbsent(this) { arrayListOf() } += tags.map { { id to it() } }
     }
 
     fun <T : Any> Registry<T>.addOptionalTagToTag(id: () -> TagKey<T>, vararg tags: () -> TagKey<T>) {
-        optionalTagTagProvider.computeIfAbsent(this) { arrayListOf() } += tags.map { { id() to it() } }
+        optionalTagTagProvider.computeIfAbsent(this) { arrayListOf() } += tags.map { { id().location to it() } }
     }
 
     fun ItemBuilder<*>.tags(vararg tags: () -> TagKey<Item>) {
         featureTagProviders.computeIfAbsent(ITEM) { arrayListOf() } +=
-            tags.map { { ITEM[itemId].get().value() to it() } }
+            tags.map { { ResourceKey.create(ITEM.key(), itemId) to it() } }
     }
 
     fun BlockBuilder<*>.tags(vararg tags: () -> TagKey<Block>) {
         featureTagProviders.computeIfAbsent(BLOCK) { arrayListOf() } +=
-            tags.map { { BLOCK[blockId].get().value() to it() } }
+            tags.map { { ResourceKey.create(BLOCK.key(), blockId) to it() } }
     }
 
     fun EntityTypeBuilder<*>.tags(vararg tags: () -> TagKey<EntityType<*>>) {
         featureTagProviders.computeIfAbsent(ENTITY_TYPE) { arrayListOf() } +=
-            tags.map { { ENTITY_TYPE[entityTypeId].get().value() to it() } }
+            tags.map { { ResourceKey.create(ENTITY_TYPE.key(), entityTypeId) to it() } }
     }
 
     fun FluidTypeBuilder.tags(vararg tags: () -> TagKey<FluidTypeBuilder>) {
         featureTagProviders.computeIfAbsent(FLUID_TYPES) { arrayListOf() } +=
-            tags.map { { FLUID_TYPES[fluidTypeId].get().value() to it() } }
+            tags.map { { ResourceKey.create(FLUID_TYPES.key(), fluidTypeId) to it() } }
     }
 
-    fun registerClient(event: GatherDataEvent.Client) {
+    fun register(event: GatherDataEvent) {
+        blocks.forEach { it() }
 
-        event.createProvider { DynamicItemModelProvider(modId, it, blockGenerators, itemGenerators) }
+        val generator = event.generator
 
-        event.createProvider {
-            LootTableProvider(
-                it,
-                requiredLootTables,
-                lootTableSubProviders.map { (s, ctx) -> LootTableProvider.SubProviderEntry(s, ctx) },
-                event.lookupProvider
+        generator.addProvider(
+            event.includeClient(),
+            DynamicBlockStateProvider(generator.packOutput, modId, event.existingFileHelper,
+                blockModelBuilders.map { { p -> it.second(p, it.first, BLOCK[it.first]) } })
+        )
+        generator.addProvider(
+            event.includeClient(),
+            DynamicItemModelProvider(generator.packOutput, modId, event.existingFileHelper,
+                                     itemModelBuilders.map { { p -> it.second(p, it.first, ITEM[it.first]) } })
+        )
+
+        translationEntries.forEach { (locale, entries) ->
+            generator.addProvider(event.includeClient(),
+                                  DynamicLanguageProvider(generator.packOutput, modId, locale, entries)
             )
         }
 
-        translationEntries.forEach { (locale, entries) ->
-            event.createProvider {
-                DynamicLanguageProvider(it, modId, locale, entries)
-            }
-        }
+        generator.addProvider(event.includeServer(),
+            DynamicRecipeProvider(generator.packOutput, event.lookupProvider, recipeBuilders))
 
-        event.createProvider { output, provider -> DynamicRecipeProvider(output, provider, recipeBuilders) }
+        generator.addProvider(event.includeServer(),
+            LootTableProvider(
+                generator.packOutput,
+                requiredLootTables,
+                lootTableSubProviders.map { (s, ctx) -> SubProviderEntry(s, ctx) },
+                event.lookupProvider
+            )
+        )
 
-        event.createProvider {
+
+        generator.addProvider(
+            event.includeServer(),
             DatapackBuiltinEntriesProvider(
-                it,
+                generator.packOutput,
                 event.lookupProvider,
                 RegistrySetBuilder().apply {
-                    builtInProviders.groupBy { u -> u.first }
-                        .mapValues { u -> u.value.map { pair -> pair.second } }
-                        .forEach { (k, s) -> add(k) { ctx -> s.forEach { u -> u(ctx) } } }
+                    builtInProviders.groupBy { it.first }
+                        .mapValues { it.value.map { pair -> pair.second } }
+                        .forEach  { (k, s) -> add(k) { ctx -> s.forEach { it(ctx) } } }
                 },
                 mutableSetOf(modId)
             )
-        }
+        )
 
 
 
-        featureTagProviders.forEach { (registry, u) ->
-            event.createProvider {
+        featureTagProviders.forEach { (registry, it) ->
+            generator.addProvider(
+                event.includeServer(),
                 DynamicTagProvider(
-                    registry as Registry<Any>,
                     registry.key() as ResourceKey<out Registry<Any>>,
-                    u as List<() -> Pair<ResourceKey<Any>, TagKey<Any>>>,
+                    it as List<() -> Pair<ResourceKey<Any>, TagKey<Any>>>,
                     arrayListOf(),
                     arrayListOf(),
                     arrayListOf(),
-                    it,
-                    event.lookupProvider,
-                    modId
-                )
-            }
-        }
-        optionalFeatureTagProviders.forEach { (registry, u) ->
-            event.createProvider {
-                DynamicTagProvider(
-                    registry as Registry<Any>,
-                    registry.key() as ResourceKey<out Registry<Any>>,
-                    arrayListOf(),
-                    u as List<() -> Pair<ResourceLocation, TagKey<Any>>>,
-                    arrayListOf(),
-                    arrayListOf(),
-                    it,
+                    generator.packOutput,
                     event.lookupProvider,
                     modId,
+                    event.existingFileHelper
                 )
-            }
+            )
         }
-        tagTagProviders.forEach { (registry, u) ->
-            event.createProvider {
+        optionalFeatureTagProviders.forEach { (registry, it) ->
+            generator.addProvider(
+                event.includeServer(),
                 DynamicTagProvider(
-                    registry as Registry<Any>,
                     registry.key() as ResourceKey<out Registry<Any>>,
                     arrayListOf(),
-                    arrayListOf(),
-                    u as List<() -> Pair<TagKey<Any>, TagKey<Any>>>,
-                    arrayListOf(),
-                    it,
-                    event.lookupProvider,
-                    modId
-                )
-            }
-        }
-        optionalTagTagProvider.forEach { (registry, u) ->
-            event.createProvider {
-                DynamicTagProvider(
-                    registry as Registry<Any>,
-                    registry.key() as ResourceKey<out Registry<Any>>,
+                    it as List<() -> Pair<ResourceLocation, TagKey<Any>>>,
                     arrayListOf(),
                     arrayListOf(),
-                    arrayListOf(),
-                    u as List<() -> Pair<TagKey<Any>, TagKey<Any>>>,
-                    it,
+                    generator.packOutput,
                     event.lookupProvider,
                     modId,
+                    event.existingFileHelper
                 )
-            }
+            )
+        }
+        tagTagProviders.forEach { (registry, it) ->
+            generator.addProvider(
+                event.includeServer(),
+                DynamicTagProvider(
+                    registry.key() as ResourceKey<out Registry<Any>>,
+                    arrayListOf(),
+                    arrayListOf(),
+                    it as List<() -> Pair<TagKey<Any>, TagKey<Any>>>,
+                    arrayListOf(),
+                    generator.packOutput,
+                    event.lookupProvider,
+                    modId,
+                    event.existingFileHelper
+                )
+            )
+        }
+        optionalTagTagProvider.forEach { (registry, it) ->
+            generator.addProvider(
+                event.includeServer(),
+                DynamicTagProvider(
+                    registry.key() as ResourceKey<out Registry<Any>>,
+                    arrayListOf(),
+                    arrayListOf(),
+                    arrayListOf(),
+                    it as List<() -> Pair<ResourceLocation, TagKey<Any>>>,
+                    generator.packOutput,
+                    event.lookupProvider,
+                    modId,
+                    event.existingFileHelper
+                )
+            )
         }
 
-        providers.forEach { event.createProvider(it) }
-    }
-
-    fun registerServer(event: GatherDataEvent.Server) {
-
+        providers.forEach { (d, c) ->
+            generator.addProvider(when (d) {
+                Dist.CLIENT -> event.includeClient()
+                Dist.DEDICATED_SERVER -> event.includeServer()
+            }, c(generator.packOutput))
+        }
     }
 
     @Scan
@@ -554,9 +589,7 @@ abstract class DataGenHelper(private val modId: String) {
         fun attachDataGenHelperToEvent(info: IModInfo, container: ModContainer, data: DataGenHelper) {
             if (info.modId != data.modId) return
 
-            container.eventBus?.addListener(data::registerClient)
-            container.eventBus?.addListener(data::registerServer)
+            container.eventBus?.addListener(data::register)
         }
     }
 }
-

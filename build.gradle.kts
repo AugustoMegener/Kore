@@ -10,10 +10,10 @@ plugins {
     id("net.neoforged.gradle.userdev") version "7.0.+"
     id("com.modrinth.minotaur") version "2.+"
 
-    kotlin("jvm") version "2.2.0"
-    kotlin("plugin.serialization") version "2.2.0"
+    kotlin("jvm") version "2.1.0"
+    kotlin("plugin.serialization") version "2.1.0"
 
-    id("com.google.devtools.ksp") version "2.2.21-2.0.4"
+    id("com.google.devtools.ksp") version "2.1.0-1.0.29"
 }
 
 jarJar.enable()
@@ -71,17 +71,9 @@ runs {
         systemProperty("forge.enabledGameTestNamespaces", modId)
     }
 
-    create("clientData") {
+    create("data") {
         arguments.addAll(
-            "--mod", project.findProperty("mod_id") as String,
-            "--all", "--output", file("src/generated/resources/").absolutePath,
-            "--existing", file("src/main/resources/").absolutePath
-        )
-    }
-
-    create("serverData") {
-        arguments.addAll(
-            "--mod", project.findProperty("mod_id") as String,
+            "--mod", modId,
             "--all", "--output", file("src/generated/resources/").absolutePath,
             "--existing", file("src/main/resources/").absolutePath
         )
@@ -108,7 +100,7 @@ dependencies {
     implementation(kotlin("reflect"))
 
     implementation("net.neoforged:neoforge:${"neo_version".prop}")
-    implementation("thedarkcolour:kotlinforforge-neoforge:6.0.0")
+    implementation("thedarkcolour:kotlinforforge-neoforge:5.5.0")
 }
 
 ksp {

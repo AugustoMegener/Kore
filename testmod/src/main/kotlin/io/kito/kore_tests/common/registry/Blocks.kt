@@ -13,7 +13,6 @@ import io.kito.kore.util.neoforge.Capability.blockItemHandler
 import io.kito.kore.util.toTitle
 import io.kito.kore_tests.DataGenerator.blockLootTable
 import io.kito.kore_tests.DataGenerator.cubeAllModel
-import io.kito.kore_tests.DataGenerator.model
 import io.kito.kore_tests.DataGenerator.named
 import io.kito.kore_tests.DataGenerator.overworldOreTagBiomeModifier
 import io.kito.kore_tests.DataGenerator.placedFeature
@@ -26,10 +25,6 @@ import io.kito.kore_tests.common.registry.early.Registries.stringRegistry
 import io.kito.kore_tests.common.registry.early.Strings.myGroup
 import io.kito.kore_tests.common.world.level.block.CustomBlock
 import io.kito.kore_tests.common.world.level.block.entity.CustomBlockEntity
-import net.minecraft.client.data.models.model.ModelTemplates
-import net.minecraft.client.data.models.model.TextureMapping
-import net.minecraft.client.data.models.model.TextureSlot
-import net.minecraft.client.data.models.model.TexturedModel
 import net.minecraft.core.registries.Registries.BLOCK
 import net.minecraft.data.loot.BlockLootSubProvider
 import net.minecraft.tags.TagKey
@@ -99,11 +94,11 @@ object Blocks : BlockRegister(ID) {
             named(EN_US to "${i.toTitle()} Block",
                   PT_BR to "Bloco ${i.toTitle()}")
 
-            model { createTrivialBlock(it) { TexturedModel.createAllSame(local("block").block) } }
+            cubeAllModel(local("block").block)
 
             props { explosionResistance(1000f) }
 
-            /*blockLootTable { lookup, block ->
+            blockLootTable { lookup, block ->
                 object : BlockLootSubProvider(setOf(), FeatureFlags.REGISTRY.allFlags(), lookup) {
                     override fun generate() {
                         add(block, createSingleItemTable(itemTemplate[i]!!, ConstantValue(9f)))
@@ -111,7 +106,7 @@ object Blocks : BlockRegister(ID) {
 
                     override fun getKnownBlocks() = mutableListOf(block)
                 }
-            }*/
+            }
 
             overworldOreTagBiomeModifier(
                 placedFeature(

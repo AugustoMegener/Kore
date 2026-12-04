@@ -6,7 +6,6 @@ import net.minecraft.advancements.critereon.InventoryChangeTrigger
 import net.minecraft.advancements.critereon.ItemPredicate
 import net.minecraft.advancements.critereon.MinMaxBounds
 import net.minecraft.core.HolderLookup
-import net.minecraft.core.registries.Registries
 import net.minecraft.data.PackOutput
 import net.minecraft.data.recipes.RecipeOutput
 import net.minecraft.data.recipes.RecipeProvider
@@ -19,32 +18,23 @@ import java.util.concurrent.CompletableFuture
 class DynamicRecipeProvider(output: PackOutput,
                             registries: CompletableFuture<HolderLookup.Provider>,
                             private val entries : List<(RecipeOutput, HolderLookup.Provider, RecipeProvider) -> Unit>) :
-    RecipeProvider.Runner(output, registries)
+    RecipeProvider(output, registries)
 {
-
-
-    override fun createRecipeProvider(registries: HolderLookup.Provider, output: RecipeOutput) =
-        object : RecipeProvider(registries, output) {
-            override fun buildRecipes() {
-                entries.forEach { it(output, registries, this) }
-
-            }
-        }
-
-
-    override fun getName() = ""
+    override fun buildRecipes(recipeOutput: RecipeOutput, holderLookup: HolderLookup.Provider) {
+        entries.forEach { it(recipeOutput, holderLookup, this) }
+    }
 
     companion object {
 
         fun HolderLookup.Provider.has(count: MinMaxBounds.Ints, item: ItemLike) =
-            inventoryTrigger(ItemPredicate.Builder.item().of(lookupOrThrow(Registries.ITEM), item).withCount(count))
+            inventoryTrigger(ItemPredicate.Builder.item().of(item).withCount(count))
 
         fun HolderLookup.Provider.has(itemLike: ItemLike) =
-            inventoryTrigger(ItemPredicate.Builder.item().of(lookupOrThrow(Registries.ITEM), itemLike))
+            inventoryTrigger(ItemPredicate.Builder.item().of(itemLike))
 
 
         fun HolderLookup.Provider.has(tag: TagKey<Item>)=
-             inventoryTrigger(ItemPredicate.Builder.item().of(lookupOrThrow(Registries.ITEM), tag))
+             inventoryTrigger(ItemPredicate.Builder.item().of(tag))
 
 
         fun inventoryTrigger(vararg items: ItemPredicate.Builder) =

@@ -7,12 +7,9 @@ import io.kito.kore.util.minecraft.ResourceLocationExt.toLoc
 import io.kito.kore_tests.ID
 import io.kito.kore_tests.common.data.NiceData
 import io.kito.kore_tests.common.resource.NiceDataReloadListener.Companion.NICE_DATA_LISTENER
-import net.minecraft.resources.FileToIdConverter
 
 @RegisterReloadListener(NICE_DATA_LISTENER)
-class NiceDataReloadListener : KJsonResourceReloadListener<NiceData>(
-    FileToIdConverter.json("nice_data"), { NiceData.codec }
-) {
+class NiceDataReloadListener : KJsonResourceReloadListener<NiceData>("nice_data", { NiceData.codec }) {
 
     companion object {
         const val NICE_DATA_LISTENER = "$ID:nice_data_listener"

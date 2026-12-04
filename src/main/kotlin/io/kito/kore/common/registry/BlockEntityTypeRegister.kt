@@ -58,15 +58,17 @@ open class BlockEntityTypeRegister(final override val id: String) : AutoRegister
     inner class BETBuilder<T : BlockEntity>(val name: String,
                                             val supplier: (BlockPos, BlockState) -> T)
     {
+        private var type: Type<*>? = null
         private val caps = BECaps()
 
-        private var renderer: BlockEntityRenderer<T, *>? = null
+        private var renderer: BlockEntityRenderer<T>? = null
 
         infix fun onAll(blocks: Collection<() -> Block>): DeferredHolder<BlockEntityType<*>, BlockEntityType<T>> =
             registry.register(name) { ->
                 BlockEntityType(
                     supplier,
-                    blocks.map { it() }.toSet()
+                    blocks.map { it() }.toSet(),
+                    type
                 )
             }
                 .also {
@@ -83,6 +85,8 @@ open class BlockEntityTypeRegister(final override val id: String) : AutoRegister
          */
         infix fun on(block: () -> Block) = onAll(listOf(block))
 
+        infix fun withType(value: Type<*>?) = also { type = value }
+
         /**
          * Configures capabilities for this block entity type.
          * @param adder A lambda that takes a [BECaps] instance and adds capabilities to it.
@@ -95,7 +99,7 @@ open class BlockEntityTypeRegister(final override val id: String) : AutoRegister
          * @param beRenderer The [BlockEntityRenderer] for this block entity type.
          * @return This [BETBuilder] for fluent chaining.
          */
-        infix fun withRenderer(beRenderer: BlockEntityRenderer<T, *>) = also { renderer = beRenderer }
+        infix fun withRenderer(beRenderer: BlockEntityRenderer<T>) = also { renderer = beRenderer }
 
         /**
          * Inner class for defining and collecting block entity capabilities.

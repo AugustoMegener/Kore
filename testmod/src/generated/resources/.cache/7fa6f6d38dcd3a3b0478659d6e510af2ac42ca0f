@@ -1,0 +1,12 @@
+// 1.21.1	2026-12-04T14:52:27.01159014	Item Models: kore_tests
+232f367cfaccedbadc06898beeff62abcbf54989 assets/kore_tests/models/item/cute_fluid_bucket.json
+c763a6f7710b9f5d23cd9c1badefb37519a87def assets/kore_tests/models/item/cute_item.json
+c763a6f7710b9f5d23cd9c1badefb37519a87def assets/kore_tests/models/item/example_item.json
+232f367cfaccedbadc06898beeff62abcbf54989 assets/kore_tests/models/item/fool_fluid_bucket.json
+c763a6f7710b9f5d23cd9c1badefb37519a87def assets/kore_tests/models/item/fool_item.json
+63ec6c618a3a23eab4cab9c52d7d3250de9b516e assets/kore_tests/models/item/mob_spawn_egg.json
+232f367cfaccedbadc06898beeff62abcbf54989 assets/kore_tests/models/item/my_fluid_bucket.json
+232f367cfaccedbadc06898beeff62abcbf54989 assets/kore_tests/models/item/nice_fluid_bucket.json
+c763a6f7710b9f5d23cd9c1badefb37519a87def assets/kore_tests/models/item/nice_item.json
+232f367cfaccedbadc06898beeff62abcbf54989 assets/kore_tests/models/item/weird_fluid_bucket.json
+c763a6f7710b9f5d23cd9c1badefb37519a87def assets/kore_tests/models/item/weird_item.json

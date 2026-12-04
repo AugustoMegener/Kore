@@ -4,8 +4,6 @@ import io.kito.kore.common.capabilities.ItemCapRegister
 import io.kito.kore.common.capabilities.ItemCapRegister.ItemCapRegistry
 import io.kito.kore.util.minecraft.ItemProp
 import io.kito.kore.util.minecraft.ResourceLocationExt.loc
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Item.Properties
 import net.minecraft.world.item.ItemStack
@@ -60,9 +58,7 @@ open class ItemRegister(final override val id: String) : AutoRegister {
         infix fun where(builder: ItemBuilder<T>.() -> Unit): DeferredItem<T> {
             apply(builder)
 
-            val reg = register.registerItem(name) {
-                supplier(properties(ItemProp().setId(ResourceKey.create(Registries.ITEM, loc(id, name)))))
-            }
+            val reg = register.register(name) { -> supplier(properties(ItemProp())) }
 
             ItemCapRegister.itemCaps += reg::value to itemCaps.registries
 

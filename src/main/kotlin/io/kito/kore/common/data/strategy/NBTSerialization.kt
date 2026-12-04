@@ -1,32 +1,32 @@
 package io.kito.kore.common.data.strategy
 
 import io.kito.kore.common.data.DecodeResult
-import io.kito.kore.common.data.nbt.ValueStatefulSerializer
-import io.kito.kore.common.data.nbt.ValueStatelessSerializer
+import io.kito.kore.common.data.DecodeResult.Statefull
+import io.kito.kore.common.data.DecodeResult.Stateless
+import io.kito.kore.common.data.nbt.NBTStatefullSerializer
+import io.kito.kore.common.data.nbt.NBTStatelessSerializer
+import io.kito.kore.common.data.nbt.RegisterNBTSerializable.Companion.nbtSerializer
+import io.kito.kore.common.data.nbt.RegisterNBTSerializable.Companion.nbtSerializerRegistry
 import io.kito.kore.util.UNCHECKED_CAST
 import io.kito.kore.util.minecraft.nbtOps
-import net.minecraft.core.HolderLookup
+import net.minecraft.core.HolderLookup.Provider
 import net.minecraft.core.NonNullList
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.Tag
-import net.minecraft.util.ProblemReporter
-import net.minecraft.world.level.storage.TagValueInput
-import net.minecraft.world.level.storage.TagValueOutput
-import net.minecraft.world.level.storage.ValueInput
-import net.minecraft.world.level.storage.ValueOutput
-import net.neoforged.neoforge.common.util.ValueIOSerializable
+import net.neoforged.neoforge.common.util.INBTSerializable
 import kotlin.reflect.KType
 import kotlin.reflect.full.isSubclassOf
 
 /**
  * An implementation of [SerializationStrategy] that handles serialization and deserialization
  * of data to and from Minecraft's NBT (Named Binary Tag) format.
- * It supports various data types, including [INBTSerializable] objects, [ArrayList], [net.minecraft.core.NonNullList],
+ * It supports various data types, including [INBTSerializable] objects, [ArrayList], [NonNullList],
  * and other types via Mojang's `Codec` system.
  *
  * @param provider The [HolderLookup.Provider] used for NBT serialization/deserialization, providing access to registries.
  */
-class NBTSerialization(val provider: HolderLookup.Provider) : SerializationStrategy<ValueOutput, ValueInput> {
+class NBTSerialization(val provider: Provider) : SerializationStrategy<Tag> {
 
     /**
      * An internal [CodecSerialization] instance specifically for NBT operations.
@@ -38,31 +38,28 @@ class NBTSerialization(val provider: HolderLookup.Provider) : SerializationStrat
      * Encodes a given value into an NBT [Tag].
      * It handles different types specifically:
      * - If the value is [INBTSerializable], it uses its `serializeNBT` method.
-     * - If the value is an [ArrayList] or [net.minecraft.core.NonNullList], it serializes each element into a [net.minecraft.nbt.ListTag].
+     * - If the value is an [ArrayList] or [NonNullList], it serializes each element into a [ListTag].
      * - For all other types, it delegates to the internal [nbtCodecSerializer].
      *
      * @param D The type of the value to encode.
      * @param value The instance of the value to encode.
-     * @param valueType The [kotlin.reflect.KType] of the value, used for generic type information, especially for lists.
+     * @param valueType The [KType] of the value, used for generic type information, especially for lists.
      * @return The encoded value as an NBT [Tag].
      */
-    override fun <D : Any> encode(output: ValueOutput, value: D, valueType: KType) {
-        when (value) {
-            is ValueIOSerializable ->
-                TagValueOutput.createWithContext(ProblemReporter.DISCARDING, provider).also {
-                    value.serialize(it)
-                }.buildResult()
-
+    override fun <D : Any> encode(value: D, valueType: KType): Tag =
+        when(value) {
+            is INBTSerializable<*> -> value.serializeNBT(provider)
             is ArrayList<*>,
             is NonNullList<*> ->
-                output.childrenList("value").run {
-                    value.forEach { encode(addChild(), it, valueType.arguments[0].type!!) }
+                ListTag().also { lst ->
+                    lst.addAll((value as List<*>).map { i -> i?.let { encode(it, valueType.arguments.first().type!!) } })
                 }
-
-            else -> nbtCodecSerializer.encode(output, value, valueType)
-
+            else -> when {
+                nbtSerializerRegistry.keys.any { value::class.isSubclassOf(it) } ->
+                    value.nbtSerializer!!.serialize(value, provider)
+                else -> nbtCodecSerializer.encode(value, valueType)
+            }
         }
-    }
 
 
     /**
@@ -77,52 +74,55 @@ class NBTSerialization(val provider: HolderLookup.Provider) : SerializationStrat
      * @param data The NBT [Tag] to decode.
      * @param oldValue An optional existing object to decode into (for stateful decoding).
      * @param valueType The [KType] of the value, used for generic type information, especially for lists.
-     * @return A [io.kito.kore.common.data.DecodeResult] containing the decoded value or an action to apply the decoded data.
+     * @return A [DecodeResult] containing the decoded value or an action to apply the decoded data.
      */
     @Suppress(UNCHECKED_CAST)
-    override fun <D : Any> decode(data: ValueInput, oldValue: D?, valueType: KType): DecodeResult<D> =
+    override fun <D : Any> decode(data: Tag, oldValue: D?, valueType: KType): DecodeResult<D> =
         when(oldValue) {
-            is ValueIOSerializable -> DecodeResult.Statefull {
-                (this as ValueIOSerializable);
-                deserialize(data)
-            }
+            is INBTSerializable<*> -> Statefull { (this as INBTSerializable<Tag>); deserializeNBT(provider, data) }
 
-            is ArrayList<*> -> DecodeResult.Statefull {
-                this as ArrayList<Any>
-                val new = (data.childrenListOrEmpty("value")).toList().mapIndexed { i, it ->
-                    decode(it, getOrNull(i), valueType.arguments.first().type!!)
-                }
+            is ArrayList<*> -> Statefull { this as ArrayList<Any>
+                val new = (data as ListTag)
+                    .mapIndexed { i, it -> decode(it, getOrNull(i), valueType.arguments.first().type!!) }
 
                 clear()
 
                 new.forEachIndexed { i, result ->
                     when (result) {
-                        is DecodeResult.Statefull -> throw IllegalStateException(
+                        is Statefull -> throw IllegalStateException(
                             "it is not possible to deserialize a mutable list from statefull items, you should " +
-                                    "implement your own solution"
+                            "implement your own solution"
                         )
 
-                        is DecodeResult.Stateless -> add(result.value)
+                        is Stateless -> add(result.value)
                     }
                 }
             }
 
             is NonNullList<*> ->
-                (data.childrenListOrEmpty("value")).mapIndexed { i, it ->
+                (data as ListTag).mapIndexed { i, it ->
                     decode(it, (oldValue as NonNullList<Any>).getOrNull(i), valueType.arguments.first().type!!)
                 }.let {
                     when (it.first()) {
-                        is DecodeResult.Statefull -> DecodeResult.Statefull {
-                            this as NonNullList<Any>
-                            (it as List<DecodeResult.Statefull<Any>>).forEachIndexed { i, v -> v.action(get(i)) }
+                        is Statefull -> Statefull { this as NonNullList<Any>
+                            (it as List<Statefull<Any>>).forEachIndexed { i, v -> v.action(get(i)) }
                         }
 
-                        is DecodeResult.Stateless -> DecodeResult.Stateless(
-                            NonNullList.copyOf((it as List<DecodeResult.Stateless<*>>).map { i -> i.value }) as D
-                        )
+                        is Stateless -> Stateless(NonNullList.copyOf((it as List<Stateless<*>>).map { i -> i.value }) as D)
                     }
                 }
 
-            else  -> nbtCodecSerializer.decode(data, oldValue, valueType)
+            else -> when {
+                oldValue?.let { v -> nbtSerializerRegistry.keys.any { v::class.isSubclassOf(it) }} == true ->
+                    when(val serializer = oldValue.nbtSerializer!!) {
+                        is NBTStatefullSerializer ->
+                            Statefull { serializer.deserialize(provider, data as CompoundTag, this) }
+                        is NBTStatelessSerializer ->
+                            Stateless(serializer.deserialize(provider, data as CompoundTag))
+                    }
+                else -> nbtCodecSerializer.decode(data, oldValue, valueType)
+            }
         }
+
 }
+
