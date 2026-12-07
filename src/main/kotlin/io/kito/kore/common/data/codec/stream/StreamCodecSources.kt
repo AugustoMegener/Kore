@@ -116,5 +116,5 @@ object StreamCodecSources {
     fun sizedIngredientCodec(): StreamCodec<RegistryFriendlyByteBuf, SizedIngredient> = SizedIngredient.STREAM_CODEC
 
     @StreamCodecSource
-    fun itemStackCodec(): StreamCodec<RegistryFriendlyByteBuf, ItemStack> = ItemStack.STREAM_CODEC
+    fun itemStackCodec(): StreamCodec<RegistryFriendlyByteBuf, ItemStack> = ItemStack.OPTIONAL_STREAM_CODEC
 }
