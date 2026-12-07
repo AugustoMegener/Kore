@@ -1,0 +1,102 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "augustomegener",
+    "module": "Kore",
+    "version": "1.21.1-0.1.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.13"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "Kore-1.21.1-0.1.2.jar",
+          "url": "Kore-1.21.1-0.1.2.jar",
+          "size": 618948,
+          "sha512": "852dd6a190bd185f409108d09bc65971d1b3ab9da9ba7a0f4571db29988aac688b29ff86d0cb03023742c94bccc2ef6d08a0a2962fb7dc35340a60977c39531c",
+          "sha256": "f8511380da1aa3c4e929cca479be5726e2b4fc384283b816e13ebd1b9486d283",
+          "sha1": "d17d8a0c9daf412fcf8aa02759caafa5c79f7ef9",
+          "md5": "7ff7c1a5b82cb6f70e86a948fbc605c3"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-reflect"
+        },
+        {
+          "group": "thedarkcolour",
+          "module": "kotlinforforge-neoforge",
+          "version": {
+            "requires": "5.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.0"
+          }
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-reflect",
+          "version": {
+            "requires": "2.1.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "Kore-1.21.1-0.1.2-all.jar",
+          "url": "Kore-1.21.1-0.1.2-all.jar",
+          "size": 618948,
+          "sha512": "9cd13c2407239aa1767f2ff94a2710c76e2c276c513831af1d7cc0c1f01ec4cffcd502db0ff55499dfe834c4828d6a96e7b14d869190bfce6533dacb6024af44",
+          "sha256": "a20231e31ac2a8d2f2a00c6b362e2c5bd8b67a4756b2bfd5c784bea0b4ef8165",
+          "sha1": "cc7af2faee7077f62a4e4a6d7f86cfc03f3210da",
+          "md5": "2d4b71a087a1b578c741e06a3ab89401"
+        }
+      ]
+    }
+  ]
+}
